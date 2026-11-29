@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Build output
+frontend/dist/
+frontend/.vite/
+
+# Environment variables
+.env
+frontend/.env
+backend/.env
+
+# Database
+backend/database.sqlite
+backend/database.sqlite-wal
+backend/database.sqlite-shm
+backend/backups/
+backend/uploads/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Temporary/debug files
+*.tmp
+test_*.js
+test_*.mjs
+check_*.js
+diagnose_*.js
+

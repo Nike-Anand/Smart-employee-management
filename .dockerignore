@@ -1,0 +1,9 @@
+node_modules
+**/node_modules
+frontend/dist
+backend/database.sqlite*
+backend/backups
+backend/uploads
+backend/test
+*.log
+.git

@@ -1,0 +1,304 @@
+/* ==========================================================================
+   App shell — "Teal Enterprise": light sidebar, airy top bar, warm canvas.
+   ========================================================================== */
+
+.volt-wrapper {
+  position: relative;
+  display: flex;
+  background: #f4f6f8;
+  min-height: 100vh;
+}
+
+/* ---------- Sidebar ---------- */
+.volt-sidebar {
+  background: #ffffff;
+  border-right: 1px solid #e3e8ef;
+  box-shadow: 1px 0 0 rgba(11, 18, 32, 0.02);
+  flex-shrink: 0;
+  overflow: hidden;
+  z-index: 1000;
+}
+
+.volt-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.9rem 0.85rem;
+  border-bottom: 1px solid #edf1f6;
+  min-height: 64px;
+}
+
+.volt-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #115e59, #0f766e 55%, #14b8a6);
+  color: #fff;
+  font-weight: 800;
+  font-size: 1rem;
+  box-shadow: 0 8px 16px -10px rgba(13, 148, 136, 0.85);
+}
+
+.volt-brand-name {
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+  color: #0b1220;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.volt-collapse-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border: 1px solid #e3e8ef;
+  border-radius: 8px;
+  background: #f8fafb;
+  color: #5b6779;
+  font-size: 0.95rem;
+  line-height: 1;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.volt-collapse-btn:hover {
+  background: #ecfdf5;
+  border-color: #a7e5da;
+  color: #0f766e;
+}
+
+/* ---------- User card ---------- */
+.volt-user-card {
+  padding: 0.85rem;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.volt-user-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #8a94a6;
+}
+
+.volt-user-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #0b1220;
+}
+
+.volt-role-badge {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #0f766e;
+  background: #ecfdf5;
+  border: 1px solid #bfeee6;
+  border-radius: 999px;
+  padding: 0.12rem 0.45rem;
+  flex-shrink: 0;
+}
+
+/* ---------- Nav ---------- */
+.volt-nav-list {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  padding: 0.55rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(138, 148, 166, 0.45) transparent;
+}
+
+.volt-nav-list::-webkit-scrollbar { width: 8px; }
+.volt-nav-list::-webkit-scrollbar-track { background: transparent; }
+
+.volt-nav-list::-webkit-scrollbar-thumb {
+  background: rgba(138, 148, 166, 0.4);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.volt-nav-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(138, 148, 166, 0.65);
+  background-clip: content-box;
+}
+
+.volt-nav-list .nav-item {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.volt-sidebar .nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 2px 8px;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #4b5768 !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.volt-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  min-width: 22px;
+  font-size: 1.05rem;
+  color: #7c8698;
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.volt-nav-label {
+  font-size: 0.875rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.volt-sidebar .nav-link:hover {
+  background: #f2f8f7 !important;
+  color: #0f766e !important;
+  transform: none;
+}
+
+.volt-sidebar .nav-link:hover .volt-nav-icon {
+  color: #0f766e;
+}
+
+.volt-sidebar .nav-link.active {
+  background: #e6f7f4 !important;
+  color: #0f766e !important;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.volt-sidebar .nav-link.active .volt-nav-icon {
+  color: #0d9488;
+}
+
+.volt-sidebar .nav-link.active::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 20px;
+  border-radius: 0 4px 4px 0;
+  background: #0d9488;
+}
+
+/* ---------- Footer ---------- */
+.volt-sidebar-footer {
+  flex-shrink: 0;
+  border-top: 1px solid #edf1f6;
+  background: #fafcfd;
+}
+
+.volt-sidebar-footer .btn {
+  border-radius: 0.6rem;
+  font-weight: 600;
+}
+
+/* ---------- Main + top bar ---------- */
+.volt-main {
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 340px at 100% -8%, rgba(20, 184, 166, 0.06), transparent 60%),
+    radial-gradient(760px 320px at -8% 0%, rgba(245, 158, 11, 0.05), transparent 55%),
+    #f4f6f8;
+}
+
+.volt-topbar {
+  height: 64px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #e3e8ef !important;
+  box-shadow: none;
+}
+
+.volt-topbar > span {
+  font-weight: 600;
+  color: #5b6779 !important;
+}
+
+.volt-topbar .btn-light {
+  background: #f3f6f8;
+  border: 1px solid #e3e8ef;
+  border-radius: 0.55rem;
+  color: #29344a;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.volt-topbar .btn-light:hover {
+  background: #e7edf2;
+  border-color: #ccd6e0;
+}
+
+.volt-topbar-user {
+  border-color: #e3e8ef !important;
+}
+
+/* Top-bar notifications panel */
+.volt-topbar .position-absolute.bg-white {
+  border-radius: 0.8rem !important;
+  box-shadow: 0 20px 48px -20px rgba(11, 18, 32, 0.35) !important;
+  border-color: #e3e8ef !important;
+  overflow: hidden;
+}
+
+/* ---------- Legacy dashboard cards ---------- */
+.volt-card {
+  border: 1px solid #e3e8ef;
+  border-radius: 0.85rem;
+  box-shadow: 0 1px 2px rgba(11, 18, 32, 0.05);
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+  background: #fff;
+}
+
+.volt-card:hover {
+  border-color: #d6dde7;
+  box-shadow: 0 12px 28px -20px rgba(11, 18, 32, 0.3);
+}
+
+.volt-stat-card {
+  border-radius: 0.85rem;
+  padding: 20px;
+  color: white;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  background: var(--card-color, #0f766e);
+  box-shadow: 0 12px 24px -16px rgba(11, 18, 32, 0.45);
+}
+
+.volt-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 34px -18px rgba(11, 18, 32, 0.5);
+}
+
+@media (max-width: 768px) {
+  .volt-main .p-4 { padding: 1rem !important; }
+}
