@@ -489,6 +489,15 @@ function seedProjects() {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
   `);
+  db.run(`
+    CREATE TABLE IF NOT EXISTS project_members (
+      project_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (project_id, user_id)
+    );
+  `);
+  db.run('CREATE INDEX IF NOT EXISTS idx_project_members_user ON project_members (user_id)');
   const defaults = [
     ['P001', 'Website Redesign'],
     ['P002', 'Mobile App'],
