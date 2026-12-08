@@ -250,7 +250,8 @@ function register(app, ctx) {
       SELECT u.id AS user_id, u.employee_id AS employee_code, u.name AS employee_name,
              l.date AS work_date, l.project_id,
              SUM(COALESCE(l.duration_minutes, 0)) AS minutes,
-             SUM(COALESCE(l.break_minutes, 0)) AS break_minutes
+             SUM(COALESCE(l.break_minutes, 0)) AS break_minutes,
+             SUM(COALESCE(l.lunch_minutes, 0)) AS lunch_minutes
       FROM time_logs l JOIN users u ON l.user_id = u.id
       WHERE l.date BETWEEN ? AND ? AND l.clock_out IS NOT NULL AND ${scope.sql}
       GROUP BY u.id, l.date, l.project_id
@@ -269,6 +270,7 @@ function register(app, ctx) {
           other: 0,
           total: 0,
           break: 0,
+          lunch: 0,
         });
       }
       const entry = byKey.get(key);
@@ -280,6 +282,7 @@ function register(app, ctx) {
       }
       entry.total += minutes;
       entry.break += Number(row.break_minutes) || 0;
+      entry.lunch += Number(row.lunch_minutes) || 0;
     });
 
     const rows = [...byKey.values()];

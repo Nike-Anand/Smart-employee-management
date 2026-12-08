@@ -456,6 +456,7 @@ function ensureColumns() {
   ensureColumn('attendance', 'notes', 'TEXT');
   ensureColumn('time_logs', 'project_id', 'INTEGER');
   ensureColumn('time_logs', 'break_minutes', 'INTEGER DEFAULT 0');
+  ensureColumn('time_logs', 'lunch_minutes', 'INTEGER DEFAULT 0');
   ensureColumn('time_logs', 'break_started_at', 'TEXT');
   ensureColumn('time_logs', 'break_type', 'TEXT');
   ensureColumn('leave_requests', 'leave_type_id', 'INTEGER');
@@ -2344,13 +2345,14 @@ function timeSummaryForToday(userId) {
 
   const closedWorked = closed.reduce((sum, log) => sum + Number(log.duration_minutes || 0), 0);
   const closedBreak = closed.reduce((sum, log) => sum + Number(log.break_minutes || 0), 0);
+  const closedLunch = closed.reduce((sum, log) => sum + Number(log.lunch_minutes || 0), 0);
 
   let runningNetSeconds = 0;
   let activeBreakSeconds = 0;
   let runningMinutes = 0;
   if (open) {
     const elapsed = Math.max(0, Math.floor((Date.now() - new Date(open.clock_in).getTime()) / 1000));
-    const breakSoFar = Number(open.break_minutes || 0) * 60;
+    const breakSoFar = (Number(open.break_minutes || 0) + Number(open.lunch_minutes || 0)) * 60;
     activeBreakSeconds = open.break_started_at
       ? Math.max(0, Math.floor((Date.now() - new Date(open.break_started_at).getTime()) / 1000))
       : 0;
@@ -2369,12 +2371,15 @@ function timeSummaryForToday(userId) {
     projectMinutes = rows.reduce((sum, row) => sum + Number(row.duration_minutes || 0), 0) + runningMinutes;
   }
 
-  const breakMinutes = closedBreak + Number(open?.break_minutes || 0) + Math.floor(activeBreakSeconds / 60);
+  const activeBreakMinutes = Math.floor(activeBreakSeconds / 60);
+  const openIsLunch = open?.break_type === 'lunch';
+  const breakMinutes = closedBreak + Number(open?.break_minutes || 0) + (open?.break_started_at && !openIsLunch ? activeBreakMinutes : 0);
+  const lunchMinutes = closedLunch + Number(open?.lunch_minutes || 0) + (open?.break_started_at && openIsLunch ? activeBreakMinutes : 0);
 
   return {
-    today, open, closed, closedWorked, closedBreak,
+    today, open, closed, closedWorked, closedBreak, closedLunch,
     runningNetSeconds, activeBreakSeconds, runningMinutes,
-    totalMinutes, projectId, projectMinutes, breakMinutes,
+    totalMinutes, projectId, projectMinutes, breakMinutes, lunchMinutes,
   };
 }
 
@@ -2392,6 +2397,7 @@ app.get(['/backend/api/time/status', '/backend/api/time/status.php'], requireAut
     total_minutes: summary.totalMinutes,
     total_hours: Math.round((summary.totalMinutes / 60) * 100) / 100,
     break_minutes: summary.breakMinutes,
+    lunch_minutes: summary.lunchMinutes,
     attendance,
     project: open && open.project_id
       ? { id: open.project_id, code: open.project_code, name: open.project_name }
@@ -2474,13 +2480,15 @@ app.post(['/backend/api/time/clock_out', '/backend/api/time/clock_out.php'], req
   const now = new Date();
   const elapsedMinutes = Math.floor((now.getTime() - new Date(open.clock_in).getTime()) / 60000);
   const activeBreak = open.break_started_at
-    ? Math.floor((now.getTime() - new Date(open.break_started_at).getTime()) / 60000)
+    ? Math.max(0, Math.floor((now.getTime() - new Date(open.break_started_at).getTime()) / 60000))
     : 0;
-  const breakMinutes = Number(open.break_minutes || 0) + Math.max(0, activeBreak);
-  const durationMinutes = Math.max(0, elapsedMinutes - breakMinutes);
+  const isLunch = open.break_type === 'lunch';
+  const breakMinutes = Number(open.break_minutes || 0) + (!isLunch ? activeBreak : 0);
+  const lunchMinutes = Number(open.lunch_minutes || 0) + (isLunch ? activeBreak : 0);
+  const durationMinutes = Math.max(0, elapsedMinutes - breakMinutes - lunchMinutes);
 
-  run('UPDATE time_logs SET clock_out = ?, duration_minutes = ?, break_minutes = ?, break_started_at = NULL, break_type = NULL, status = ?, updated_at = ? WHERE id = ?', [
-    now.toISOString(), durationMinutes, breakMinutes, 'completed', now.toISOString(), open.id,
+  run('UPDATE time_logs SET clock_out = ?, duration_minutes = ?, break_minutes = ?, lunch_minutes = ?, break_started_at = NULL, break_type = NULL, status = ?, updated_at = ? WHERE id = ?', [
+    now.toISOString(), durationMinutes, breakMinutes, lunchMinutes, 'completed', now.toISOString(), open.id,
   ]);
 
   const summary = recomputeAttendance(req.session.userId, open.date);
@@ -2491,6 +2499,7 @@ app.post(['/backend/api/time/clock_out', '/backend/api/time/clock_out.php'], req
     message: 'Clocked out',
     duration_minutes: durationMinutes,
     break_minutes: breakMinutes,
+    lunch_minutes: lunchMinutes,
     attendance_status: summary.status,
     hours: summary.hours,
   });
@@ -2514,10 +2523,12 @@ app.post(['/backend/api/time/break/end', '/backend/api/time/break/end.php'], req
 
   const now = new Date();
   const addedMinutes = Math.max(0, Math.floor((now.getTime() - new Date(open.break_started_at).getTime()) / 60000));
-  const totalBreak = Number(open.break_minutes || 0) + addedMinutes;
-  run('UPDATE time_logs SET break_minutes = ?, break_started_at = NULL, break_type = NULL, updated_at = ? WHERE id = ?', [totalBreak, now.toISOString(), open.id]);
+  const wasLunch = open.break_type === 'lunch';
+  const totalBreak = Number(open.break_minutes || 0) + (wasLunch ? 0 : addedMinutes);
+  const totalLunch = Number(open.lunch_minutes || 0) + (wasLunch ? addedMinutes : 0);
+  run('UPDATE time_logs SET break_minutes = ?, lunch_minutes = ?, break_started_at = NULL, break_type = NULL, updated_at = ? WHERE id = ?', [totalBreak, totalLunch, now.toISOString(), open.id]);
 
-  res.json({ success: true, message: 'Back to work', break_minutes: totalBreak });
+  res.json({ success: true, message: 'Back to work', break_minutes: totalBreak, lunch_minutes: totalLunch });
 });
 
 app.get(['/backend/api/time/logs', '/backend/api/time/logs.php'], requireAuth, (req, res) => {

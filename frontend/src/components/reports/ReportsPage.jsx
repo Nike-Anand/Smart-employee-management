@@ -1,34 +1,29 @@
 ﻿import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Form, InputGroup } from "react-bootstrap";
-import { FiUsers, FiClock, FiBriefcase, FiBarChart2, FiDownload, FiSearch, FiFileText, FiRefreshCw } from "react-icons/fi";
+import {
+  FiUsers, FiClock, FiBriefcase, FiBarChart2, FiDownload, FiSearch,
+  FiRefreshCw, FiChevronDown, FiChevronRight, FiCoffee, FiSun,
+} from "react-icons/fi";
 import * as XLSX from "xlsx";
 import { api } from "../../api";
-import { DataTable, PageHeader, SectionCard, StatCard, StatGrid } from "../ui";
+import { EmptyState, LoadingState, PageHeader, SectionCard, StatCard, StatGrid } from "../ui";
 
 const pad = (value) => String(value).padStart(2, "0");
 const localKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 const todayKey = () => localKey(new Date());
-
 const monthStart = () => `${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}-01`;
 
 const formatMinutes = (minutes) => {
   const safe = Math.max(0, Math.round(Number(minutes) || 0));
   return `${Math.floor(safe / 60)}h ${pad(safe % 60)}m`;
 };
-
 const formatDate = (value) => {
   if (!value) return "—";
   const [y, m, d] = String(value).slice(0, 10).split("-");
   return `${d}/${m}/${y}`;
 };
-
 const initials = (name) =>
-  String(name || "?")
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  String(name || "?").split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
 
 const presets = {
   today: () => [todayKey(), todayKey()],
@@ -41,9 +36,7 @@ const presets = {
   thisMonth: () => [monthStart(), todayKey()],
   lastMonth: () => {
     const now = new Date();
-    const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const last = new Date(now.getFullYear(), now.getMonth(), 0);
-    return [localKey(first), localKey(last)];
+    return [localKey(new Date(now.getFullYear(), now.getMonth() - 1, 1)), localKey(new Date(now.getFullYear(), now.getMonth(), 0))];
   },
   last30: () => {
     const now = new Date();
@@ -63,6 +56,7 @@ const ReportsPage = () => {
   const [search, setSearch] = useState("");
   const [projectFilter, setProjectFilter] = useState("");
   const [genMonth, setGenMonth] = useState(monthStart().slice(0, 7));
+  const [expanded, setExpanded] = useState(() => new Set());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,101 +79,75 @@ const ReportsPage = () => {
     }
   };
 
-  const changeFrom = (value) => {
-    setPreset("custom");
-    setFrom(value);
-  };
-  const changeTo = (value) => {
-    setPreset("custom");
-    setTo(value);
-  };
-
-  const generate = () => {
-    if (genMonth) {
-      const [year, month] = genMonth.split("-").map(Number);
-      const last = new Date(year, month, 0);
-      setFrom(`${genMonth}-01`);
-      setTo(localKey(last));
-      setPreset("custom");
-    }
-    load();
-  };
-
-  const projectColumns = useMemo(() => {
-    const projects = report?.projects || [];
-    return projectFilter ? projects.filter((project) => String(project.id) === String(projectFilter)) : projects;
-  }, [report, projectFilter]);
+  const projectList = report?.projects || [];
+  const projectById = useMemo(() => {
+    const map = new Map();
+    (report?.projects || []).forEach((project) => map.set(String(project.id), project));
+    return map;
+  }, [report]);
 
   const rows = useMemo(() => {
     const list = report?.rows || [];
+    let result = list;
+    if (projectFilter) {
+      result = result.filter((row) => row.projects?.[projectFilter]);
+    }
     const term = search.trim().toLowerCase();
-    if (!term) return list;
-    return list.filter((row) =>
-      [row.employee_name, row.employee_id].some((value) => String(value || "").toLowerCase().includes(term))
-    );
-  }, [report, search]);
+    if (term) {
+      result = result.filter((row) =>
+        [row.employee_name, row.employee_id].some((value) => String(value || "").toLowerCase().includes(term))
+      );
+    }
+    return result;
+  }, [report, search, projectFilter]);
 
-  const columns = useMemo(() => {
-    const base = [
-      {
-        key: "employee",
-        header: "Employee name",
-        render: (row) => (
-          <div className="d-flex align-items-center gap-2">
-            <span className="ui-avatar d-inline-flex align-items-center justify-content-center fw-semibold" style={{ width: 30, height: 30, borderRadius: "50%", fontSize: "0.66rem" }}>
-              {initials(row.employee_name)}
-            </span>
-            <div>
-              <div className="ui-value">{row.employee_name}</div>
-              <div className="ui-label mb-0" style={{ fontSize: "0.62rem" }}>{row.employee_id}</div>
-            </div>
-          </div>
-        ),
-      },
-      { key: "date", header: "Date", render: (row) => formatDate(row.date) },
-    ];
+  const totals = report?.totals || { employees: 0, minutes: 0, activeProjects: 0, avgHours: 0 };
 
-    const projectHeaders = projectColumns.map((project) => ({
-      key: `p-${project.id}`,
-      header: (
-        <span>
-          {project.code}
-          <br />
-          <span className="text-muted" style={{ textTransform: "none", fontWeight: 500, fontSize: "0.66rem" }}>({project.name})</span>
-        </span>
-      ),
-      render: (row) => {
-        const minutes = row.projects?.[project.id] || 0;
-        return minutes ? formatMinutes(minutes) : "–";
-      },
-    }));
+  const toggle = (key) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
-    return [
-      ...base,
-      ...projectHeaders,
-      { key: "other", header: "Other", render: (row) => (row.other ? formatMinutes(row.other) : "–") },
-      { key: "total", header: "Total time", render: (row) => <strong>{formatMinutes(row.total)}</strong> },
-    ];
-  }, [projectColumns]);
+  const projectBreakdown = (row) =>
+    Object.entries(row.projects || {})
+      .map(([id, minutes]) => ({ id, project: projectById.get(String(id)), minutes }))
+      .filter((entry) => !projectFilter || String(entry.id) === String(projectFilter))
+      .sort((a, b) => b.minutes - a.minutes);
 
   const exportWorkbook = () => {
     if (!report) return;
-    const data = rows.map((row) => {
-      const record = { Employee: row.employee_name, ID: row.employee_id, Date: formatDate(row.date) };
-      projectColumns.forEach((project) => {
-        record[`${project.code} (${project.name})`] = row.projects?.[project.id] ? formatMinutes(row.projects[project.id]) : "";
-      });
-      record.Other = row.other ? formatMinutes(row.other) : "";
-      record.Total = formatMinutes(row.total);
-      record["Break / Lunch"] = formatMinutes(row.break);
-      return record;
+    const data = [];
+    rows.forEach((row) => {
+      const breakdown = projectBreakdown(row);
+      const base = {
+        Employee: row.employee_name,
+        ID: row.employee_id,
+        Date: formatDate(row.date),
+        Lunch: formatMinutes(row.lunch),
+        Break: formatMinutes(row.break),
+        Total: formatMinutes(row.total),
+      };
+      if (breakdown.length === 0) {
+        data.push({ ...base, Project: "No project", Hours: formatMinutes(row.other || row.total) });
+      } else {
+        breakdown.forEach((entry) => {
+          data.push({
+            ...base,
+            Project: entry.project ? `${entry.project.code} - ${entry.project.name}` : `Project ${entry.id}`,
+            Hours: formatMinutes(entry.minutes),
+          });
+        });
+        if (row.other) data.push({ ...base, Project: "Other", Hours: formatMinutes(row.other) });
+      }
     });
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(data.length ? data : [{ note: "no data" }]), "Project hours");
     XLSX.writeFile(book, `Project_report_${from}_${to}.xlsx`);
   };
-
-  const totals = report?.totals || { employees: 0, hours: 0, activeProjects: 0, avgHours: 0, minutes: 0 };
 
   return (
     <div className="ui-page">
@@ -197,11 +165,11 @@ const ReportsPage = () => {
         <div className="row g-3 align-items-end">
           <div className="col-md-4">
             <label className="ui-label">From date</label>
-            <Form.Control size="sm" type="date" value={from} onChange={(e) => changeFrom(e.target.value)} />
+            <Form.Control size="sm" type="date" value={from} onChange={(e) => { setPreset("custom"); setFrom(e.target.value); }} />
           </div>
           <div className="col-md-4">
             <label className="ui-label">To date</label>
-            <Form.Control size="sm" type="date" value={to} onChange={(e) => changeTo(e.target.value)} />
+            <Form.Control size="sm" type="date" value={to} onChange={(e) => { setPreset("custom"); setTo(e.target.value); }} />
           </div>
           <div className="col-md-4">
             <label className="ui-label">Preset</label>
@@ -228,7 +196,7 @@ const ReportsPage = () => {
 
       <SectionCard
         title="Employee Project-wise Summary"
-        description="Hours per employee, day and project for the selected range."
+        description="Expand a row to see the project breakdown. Works for any number of projects."
         actions={
           <InputGroup size="sm" style={{ maxWidth: 260 }}>
             <InputGroup.Text><FiSearch /></InputGroup.Text>
@@ -236,16 +204,102 @@ const ReportsPage = () => {
           </InputGroup>
         }
       >
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey={(row) => `${row.user_id}-${row.date}`}
-          loading={loading}
-          error={error}
-          onRetry={load}
-          emptyTitle="No time logged in this range"
-          emptyMessage="Employees need to clock in with a project to appear here."
-        />
+        {loading ? (
+          <LoadingState label="Loading report…" />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            title="No time logged in this range"
+            message="Employees need to clock in with a project to appear here."
+          />
+        ) : (
+          <div className="table-responsive">
+            <table className="table align-middle ui-table mb-0">
+              <thead>
+                <tr>
+                  <th style={{ width: 36 }} />
+                  <th>Employee name</th>
+                  <th>Date</th>
+                  <th>Projects</th>
+                  <th className="text-end"><FiSun className="me-1" />Lunch</th>
+                  <th className="text-end"><FiCoffee className="me-1" />Break</th>
+                  <th className="text-end">Total time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const key = `${row.user_id}-${row.date}`;
+                  const open = expanded.has(key);
+                  const breakdown = projectBreakdown(row);
+                  const projectCount = Object.keys(row.projects || {}).length;
+                  return (
+                    <React.Fragment key={key}>
+                      <tr
+                        role="button"
+                        onClick={() => toggle(key)}
+                        style={{ cursor: "pointer" }}
+                        aria-expanded={open}
+                      >
+                        <td>{open ? <FiChevronDown /> : <FiChevronRight />}</td>
+                        <td>
+                          <div className="d-flex align-items-center gap-2">
+                            <span className="ui-avatar d-inline-flex align-items-center justify-content-center fw-semibold" style={{ width: 30, height: 30, borderRadius: "50%", fontSize: "0.66rem" }}>
+                              {initials(row.employee_name)}
+                            </span>
+                            <div>
+                              <div className="ui-value">{row.employee_name}</div>
+                              <div className="ui-label mb-0" style={{ fontSize: "0.62rem" }}>{row.employee_id}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>{formatDate(row.date)}</td>
+                        <td>
+                          {projectCount === 0 ? (
+                            <span className="ui-value ui-value-muted">No project</span>
+                          ) : (
+                            <span className="ui-value">
+                              {projectCount} {projectCount === 1 ? "project" : "projects"}
+                              {row.other ? " + other" : ""}
+                            </span>
+                          )}
+                        </td>
+                        <td className="text-end">{row.lunch ? formatMinutes(row.lunch) : "–"}</td>
+                        <td className="text-end">{row.break ? formatMinutes(row.break) : "–"}</td>
+                        <td className="text-end"><strong>{formatMinutes(row.total)}</strong></td>
+                      </tr>
+                      {open && (
+                        <tr>
+                          <td />
+                          <td colSpan={6} style={{ background: "#fafcfd" }}>
+                            {breakdown.length === 0 && !row.other ? (
+                              <span className="ui-value ui-value-muted">No project time recorded.</span>
+                            ) : (
+                              <div className="d-flex flex-column gap-1">
+                                {breakdown.map((entry) => (
+                                  <div key={entry.id} className="d-flex justify-content-between" style={{ maxWidth: 460 }}>
+                                    <span className="ui-value">
+                                      {entry.project ? `${entry.project.code} · ${entry.project.name}` : `Project ${entry.id}`}
+                                    </span>
+                                    <span className="ui-value ui-value-muted">{formatMinutes(entry.minutes)}</span>
+                                  </div>
+                                ))}
+                                {row.other > 0 && (
+                                  <div className="d-flex justify-content-between" style={{ maxWidth: 460 }}>
+                                    <span className="ui-value">Other (no project)</span>
+                                    <span className="ui-value ui-value-muted">{formatMinutes(row.other)}</span>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </SectionCard>
 
       <SectionCard title="Generate Report" description="Select project and period to generate a detailed report.">
@@ -254,7 +308,7 @@ const ReportsPage = () => {
             <label className="ui-label">Project</label>
             <Form.Select size="sm" value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}>
               <option value="">All Projects</option>
-              {(report?.projects || []).map((project) => (
+              {projectList.map((project) => (
                 <option key={project.id} value={project.id}>{project.code} - {project.name}</option>
               ))}
             </Form.Select>
@@ -264,7 +318,21 @@ const ReportsPage = () => {
             <Form.Control size="sm" type="month" value={genMonth} onChange={(e) => setGenMonth(e.target.value)} />
           </div>
           <div className="col-md-4 d-flex gap-2 align-items-center">
-            <Button size="sm" variant="outline-primary" className="d-inline-flex align-items-center gap-1" onClick={generate} disabled={loading}>
+            <Button
+              size="sm"
+              variant="outline-primary"
+              className="d-inline-flex align-items-center gap-1"
+              onClick={() => {
+                if (genMonth) {
+                  const [year, month] = genMonth.split("-").map(Number);
+                  setFrom(`${genMonth}-01`);
+                  setTo(localKey(new Date(year, month, 0)));
+                  setPreset("custom");
+                }
+                load();
+              }}
+              disabled={loading}
+            >
               {loading ? <FiRefreshCw /> : <FiBarChart2 />} Generate Report
             </Button>
           </div>
@@ -274,11 +342,8 @@ const ReportsPage = () => {
           <div className="d-flex flex-wrap gap-3">
             <span className="ui-value ui-value-muted">✓ Employee-wise project hours</span>
             <span className="ui-value ui-value-muted">✓ Total working hours</span>
-            <span className="ui-value ui-value-muted">✓ Break &amp; lunch details</span>
+            <span className="ui-value ui-value-muted">✓ Lunch &amp; break, tracked separately</span>
           </div>
-          <span className="ui-value ui-value-muted d-inline-flex align-items-center gap-1 mt-1">
-            <FiFileText /> Export to Excel from the top-right button.
-          </span>
         </div>
       </SectionCard>
     </div>
