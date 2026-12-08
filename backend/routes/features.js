@@ -271,18 +271,28 @@ function register(app, ctx) {
           total: 0,
           break: 0,
           lunch: 0,
+          otherBreak: 0,
+          otherLunch: 0,
         });
       }
       const entry = byKey.get(key);
       const minutes = Number(row.minutes) || 0;
+      const rowBreak = Number(row.break_minutes) || 0;
+      const rowLunch = Number(row.lunch_minutes) || 0;
       if (row.project_id) {
-        entry.projects[row.project_id] = (entry.projects[row.project_id] || 0) + minutes;
+        const bucket = entry.projects[row.project_id] || { minutes: 0, break: 0, lunch: 0 };
+        bucket.minutes += minutes;
+        bucket.break += rowBreak;
+        bucket.lunch += rowLunch;
+        entry.projects[row.project_id] = bucket;
       } else {
         entry.other += minutes;
+        entry.otherBreak += rowBreak;
+        entry.otherLunch += rowLunch;
       }
       entry.total += minutes;
-      entry.break += Number(row.break_minutes) || 0;
-      entry.lunch += Number(row.lunch_minutes) || 0;
+      entry.break += rowBreak;
+      entry.lunch += rowLunch;
     });
 
     const rows = [...byKey.values()];

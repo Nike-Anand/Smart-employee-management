@@ -114,7 +114,13 @@ const ReportsPage = () => {
 
   const projectBreakdown = (row) =>
     Object.entries(row.projects || {})
-      .map(([id, minutes]) => ({ id, project: projectById.get(String(id)), minutes }))
+      .map(([id, bucket]) => ({
+        id,
+        project: projectById.get(String(id)),
+        minutes: Number(bucket?.minutes) || 0,
+        break: Number(bucket?.break) || 0,
+        lunch: Number(bucket?.lunch) || 0,
+      }))
       .filter((entry) => !projectFilter || String(entry.id) === String(projectFilter))
       .sort((a, b) => b.minutes - a.minutes);
 
@@ -198,10 +204,24 @@ const ReportsPage = () => {
         title="Employee Project-wise Summary"
         description="Expand a row to see the project breakdown. Works for any number of projects."
         actions={
-          <InputGroup size="sm" style={{ maxWidth: 260 }}>
-            <InputGroup.Text><FiSearch /></InputGroup.Text>
-            <Form.Control placeholder="Search employee…" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </InputGroup>
+          <div className="d-flex flex-wrap gap-2">
+            <Form.Select
+              size="sm"
+              value={projectFilter}
+              onChange={(e) => setProjectFilter(e.target.value)}
+              style={{ maxWidth: 220 }}
+              aria-label="Filter by project"
+            >
+              <option value="">All projects</option>
+              {projectList.map((project) => (
+                <option key={project.id} value={project.id}>{project.code} - {project.name}</option>
+              ))}
+            </Form.Select>
+            <InputGroup size="sm" style={{ maxWidth: 220 }}>
+              <InputGroup.Text><FiSearch /></InputGroup.Text>
+              <Form.Control placeholder="Search employee…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </InputGroup>
+          </div>
         }
       >
         {loading ? (
@@ -231,6 +251,11 @@ const ReportsPage = () => {
                   const open = expanded.has(key);
                   const breakdown = projectBreakdown(row);
                   const projectCount = Object.keys(row.projects || {}).length;
+                  const selected = projectFilter ? row.projects?.[projectFilter] : null;
+                  const displayLunch = projectFilter ? Number(selected?.lunch) || 0 : row.lunch;
+                  const displayBreak = projectFilter ? Number(selected?.break) || 0 : row.break;
+                  const displayTotal = projectFilter ? Number(selected?.minutes) || 0 : row.total;
+                  const selectedProject = projectFilter ? projectById.get(String(projectFilter)) : null;
                   return (
                     <React.Fragment key={key}>
                       <tr
@@ -253,7 +278,9 @@ const ReportsPage = () => {
                         </td>
                         <td>{formatDate(row.date)}</td>
                         <td>
-                          {projectCount === 0 ? (
+                          {projectFilter ? (
+                            <span className="ui-value">{selectedProject ? `${selectedProject.code} · ${selectedProject.name}` : "Selected project"}</span>
+                          ) : projectCount === 0 ? (
                             <span className="ui-value ui-value-muted">No project</span>
                           ) : (
                             <span className="ui-value">
@@ -262,9 +289,9 @@ const ReportsPage = () => {
                             </span>
                           )}
                         </td>
-                        <td className="text-end">{row.lunch ? formatMinutes(row.lunch) : "–"}</td>
-                        <td className="text-end">{row.break ? formatMinutes(row.break) : "–"}</td>
-                        <td className="text-end"><strong>{formatMinutes(row.total)}</strong></td>
+                        <td className="text-end">{displayLunch ? formatMinutes(displayLunch) : "–"}</td>
+                        <td className="text-end">{displayBreak ? formatMinutes(displayBreak) : "–"}</td>
+                        <td className="text-end"><strong>{formatMinutes(displayTotal)}</strong></td>
                       </tr>
                       {open && (
                         <tr>
@@ -273,19 +300,35 @@ const ReportsPage = () => {
                             {breakdown.length === 0 && !row.other ? (
                               <span className="ui-value ui-value-muted">No project time recorded.</span>
                             ) : (
-                              <div className="d-flex flex-column gap-1">
+                              <div className="d-flex flex-column gap-2">
                                 {breakdown.map((entry) => (
-                                  <div key={entry.id} className="d-flex justify-content-between" style={{ maxWidth: 460 }}>
-                                    <span className="ui-value">
-                                      {entry.project ? `${entry.project.code} · ${entry.project.name}` : `Project ${entry.id}`}
-                                    </span>
-                                    <span className="ui-value ui-value-muted">{formatMinutes(entry.minutes)}</span>
+                                  <div key={entry.id}>
+                                    <div className="d-flex justify-content-between" style={{ maxWidth: 520 }}>
+                                      <span className="ui-value">
+                                        {entry.project ? `${entry.project.code} · ${entry.project.name}` : `Project ${entry.id}`}
+                                      </span>
+                                      <span className="ui-value ui-value-muted">{formatMinutes(entry.minutes)}</span>
+                                    </div>
+                                    {(entry.lunch > 0 || entry.break > 0) && (
+                                      <div className="d-flex gap-3" style={{ maxWidth: 520 }}>
+                                        <span className="ui-label mb-0" style={{ fontSize: "0.62rem" }}><FiSun size={11} className="me-1" />Lunch {formatMinutes(entry.lunch)}</span>
+                                        <span className="ui-label mb-0" style={{ fontSize: "0.62rem" }}><FiCoffee size={11} className="me-1" />Break {formatMinutes(entry.break)}</span>
+                                      </div>
+                                    )}
                                   </div>
                                 ))}
                                 {row.other > 0 && (
-                                  <div className="d-flex justify-content-between" style={{ maxWidth: 460 }}>
-                                    <span className="ui-value">Other (no project)</span>
-                                    <span className="ui-value ui-value-muted">{formatMinutes(row.other)}</span>
+                                  <div>
+                                    <div className="d-flex justify-content-between" style={{ maxWidth: 520 }}>
+                                      <span className="ui-value">Other (no project)</span>
+                                      <span className="ui-value ui-value-muted">{formatMinutes(row.other)}</span>
+                                    </div>
+                                    {(row.otherLunch > 0 || row.otherBreak > 0) && (
+                                      <div className="d-flex gap-3" style={{ maxWidth: 520 }}>
+                                        <span className="ui-label mb-0" style={{ fontSize: "0.62rem" }}><FiSun size={11} className="me-1" />Lunch {formatMinutes(row.otherLunch)}</span>
+                                        <span className="ui-label mb-0" style={{ fontSize: "0.62rem" }}><FiCoffee size={11} className="me-1" />Break {formatMinutes(row.otherBreak)}</span>
+                                      </div>
+                                    )}
                                   </div>
                                 )}
                               </div>
