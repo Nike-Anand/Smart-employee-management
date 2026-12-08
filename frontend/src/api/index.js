@@ -571,8 +571,9 @@ export const api = {
     return { data, error: null };
   },
 
-  clockIn: async () => {
-    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/time/clock_in`, { method: 'POST', body: '{}' });
+  clockIn: async (projectId) => {
+    const body = projectId ? JSON.stringify({ project_id: projectId }) : '{}';
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/time/clock_in`, { method: 'POST', body });
     if (error) return { success: false, error };
     if (!data || !data.success) return { success: false, error: data?.message || 'Clock in failed' };
     return { success: true, data, error: null };
@@ -582,6 +583,39 @@ export const api = {
     const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/time/clock_out`, { method: 'POST', body: '{}' });
     if (error) return { success: false, error };
     if (!data || !data.success) return { success: false, error: data?.message || 'Clock out failed' };
+    return { success: true, data, error: null };
+  },
+
+  getProjects: async () => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/time/projects`);
+    if (error || !data) return { data: [], error };
+    return { data: data.projects || [], error: null };
+  },
+
+  setSessionProject: async (projectId) => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/time/session/project`, {
+      method: 'POST',
+      body: JSON.stringify({ project_id: projectId || null }),
+    });
+    if (error) return { success: false, error };
+    if (!data || !data.success) return { success: false, error: data?.message || 'Could not set project' };
+    return { success: true, error: null };
+  },
+
+  startBreak: async (type) => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/time/break/start`, {
+      method: 'POST',
+      body: JSON.stringify({ type }),
+    });
+    if (error) return { success: false, error };
+    if (!data || !data.success) return { success: false, error: data?.message || 'Could not start break' };
+    return { success: true, data, error: null };
+  },
+
+  endBreak: async () => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/time/break/end`, { method: 'POST', body: '{}' });
+    if (error) return { success: false, error };
+    if (!data || !data.success) return { success: false, error: data?.message || 'Could not end break' };
     return { success: true, data, error: null };
   },
 

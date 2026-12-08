@@ -238,7 +238,7 @@ test('leave rules: working days skip weekly offs and balance cannot be exceeded'
   assert.equal(weekend.status, 409, weekend.text);
   const tooLong = await request('POST', '/backend/api/leave/leave_requests.php', {
     cookie: employee, headers: origin,
-    body: { employee_id: 'EMP0001', leave_type_id: '2', start_date: '2026-12-07', end_date: '2026-12-22', reason: 'Too long' },
+    body: { employee_id: 'EMP0001', leave_type_id: '2', start_date: '2027-01-05', end_date: '2027-01-22', reason: 'Too long' },
   });
   assert.equal(tooLong.status, 409, tooLong.text);
   assert.match(tooLong.json.message, /balance/i);

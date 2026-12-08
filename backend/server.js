@@ -353,6 +353,15 @@ function createBaseline() {
     );
   `);
   db.run(`
+    CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+  db.run(`
     CREATE TABLE IF NOT EXISTS regularizations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
@@ -445,6 +454,10 @@ function ensureColumns() {
   ensureColumn('groups', 'lead_id', 'INTEGER');
   ensureColumn('attendance', 'late_minutes', 'INTEGER DEFAULT 0');
   ensureColumn('attendance', 'notes', 'TEXT');
+  ensureColumn('time_logs', 'project_id', 'INTEGER');
+  ensureColumn('time_logs', 'break_minutes', 'INTEGER DEFAULT 0');
+  ensureColumn('time_logs', 'break_started_at', 'TEXT');
+  ensureColumn('time_logs', 'break_type', 'TEXT');
   ensureColumn('leave_requests', 'leave_type_id', 'INTEGER');
   ensureColumn('leave_requests', 'is_half_day', 'INTEGER DEFAULT 0');
   ensureColumn('leave_requests', 'manager_approved_at', 'TEXT');
@@ -462,7 +475,29 @@ async function initDb() {
     seed();
     seedOrganisation();
   }
+  seedProjects();
   migrate(DATA_MIGRATIONS);
+}
+
+function seedProjects() {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+  const defaults = [
+    ['P001', 'Website Redesign'],
+    ['P002', 'Mobile App'],
+    ['P003', 'Internal Tools'],
+    ['P004', 'Client Support'],
+  ];
+  defaults.forEach(([code, name]) => {
+    db.run('INSERT OR IGNORE INTO projects (code, name, is_active) VALUES (?, ?, 1)', [code, name]);
+  });
 }
 
 function migrate(list) {
@@ -2285,42 +2320,120 @@ app.get(['/backend/api/attendence/reports.php', '/backend/api/hr/attendance.php'
 // ----------------------------------------------------------------
 // Time logs and regularization
 // ----------------------------------------------------------------
-app.get(['/backend/api/time/status', '/backend/api/time/status.php'], requireAuth, (req, res) => {
+function timeSummaryForToday(userId) {
   const today = localDateString();
-  const open = get('SELECT * FROM time_logs WHERE user_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1', [req.session.userId]);
-  const closed = all(
-    'SELECT * FROM time_logs WHERE user_id = ? AND date = ? AND clock_out IS NOT NULL',
-    [req.session.userId, today]
-  );
-  const closedMinutes = closed.reduce((sum, log) => sum + Number(log.duration_minutes || 0), 0);
-  const runningMinutes = open ? Math.max(0, Math.floor((Date.now() - new Date(open.clock_in).getTime()) / 60000)) : 0;
-  const totalMinutes = closedMinutes + runningMinutes;
-  const attendance = get('SELECT * FROM attendance WHERE employee_id = ? AND date = ?', [req.session.userId, today]);
+  const open = get(`
+    SELECT l.*, p.name AS project_name, p.code AS project_code
+    FROM time_logs l LEFT JOIN projects p ON l.project_id = p.id
+    WHERE l.user_id = ? AND l.clock_out IS NULL ORDER BY l.id DESC LIMIT 1
+  `, [userId]);
+  const closed = all(`
+    SELECT l.*, p.name AS project_name, p.code AS project_code
+    FROM time_logs l LEFT JOIN projects p ON l.project_id = p.id
+    WHERE l.user_id = ? AND l.date = ? AND l.clock_out IS NOT NULL
+  `, [userId, today]);
+
+  const closedWorked = closed.reduce((sum, log) => sum + Number(log.duration_minutes || 0), 0);
+  const closedBreak = closed.reduce((sum, log) => sum + Number(log.break_minutes || 0), 0);
+
+  let runningNetSeconds = 0;
+  let activeBreakSeconds = 0;
+  let runningMinutes = 0;
+  if (open) {
+    const elapsed = Math.max(0, Math.floor((Date.now() - new Date(open.clock_in).getTime()) / 1000));
+    const breakSoFar = Number(open.break_minutes || 0) * 60;
+    activeBreakSeconds = open.break_started_at
+      ? Math.max(0, Math.floor((Date.now() - new Date(open.break_started_at).getTime()) / 1000))
+      : 0;
+    runningNetSeconds = Math.max(0, elapsed - breakSoFar - activeBreakSeconds);
+    runningMinutes = Math.floor(runningNetSeconds / 60);
+  }
+
+  const totalMinutes = closedWorked + runningMinutes;
+  const projectId = open?.project_id || null;
+  let projectMinutes = 0;
+  if (projectId) {
+    const rows = all(
+      'SELECT duration_minutes FROM time_logs WHERE user_id = ? AND date = ? AND project_id = ? AND clock_out IS NOT NULL',
+      [userId, today, projectId]
+    );
+    projectMinutes = rows.reduce((sum, row) => sum + Number(row.duration_minutes || 0), 0) + runningMinutes;
+  }
+
+  const breakMinutes = closedBreak + Number(open?.break_minutes || 0) + Math.floor(activeBreakSeconds / 60);
+
+  return {
+    today, open, closed, closedWorked, closedBreak,
+    runningNetSeconds, activeBreakSeconds, runningMinutes,
+    totalMinutes, projectId, projectMinutes, breakMinutes,
+  };
+}
+
+app.get(['/backend/api/time/status', '/backend/api/time/status.php'], requireAuth, (req, res) => {
+  const summary = timeSummaryForToday(req.session.userId);
+  const attendance = get('SELECT * FROM attendance WHERE employee_id = ? AND date = ?', [req.session.userId, summary.today]);
+  const open = summary.open;
 
   res.json({
     success: true,
-    date: today,
+    date: summary.today,
     open,
-    sessions: closed.length + (open ? 1 : 0),
-    closed_minutes: closedMinutes,
-    total_minutes: totalMinutes,
-    total_hours: Math.round((totalMinutes / 60) * 100) / 100,
+    sessions: summary.closed.length + (open ? 1 : 0),
+    closed_minutes: summary.closedWorked,
+    total_minutes: summary.totalMinutes,
+    total_hours: Math.round((summary.totalMinutes / 60) * 100) / 100,
+    break_minutes: summary.breakMinutes,
     attendance,
+    project: open && open.project_id
+      ? { id: open.project_id, code: open.project_code, name: open.project_name }
+      : null,
+    project_minutes: summary.projectMinutes,
+    on_break: Boolean(open && open.break_started_at),
+    break_type: open?.break_type || null,
+    break_started_at: open?.break_started_at || null,
+    break_elapsed_seconds: summary.activeBreakSeconds,
+    running_seconds: summary.runningNetSeconds,
   });
 });
+
+app.get(['/backend/api/time/projects', '/backend/api/time/projects.php'], requireAuth, (req, res) => {
+  const rows = all('SELECT id, code, name FROM projects WHERE is_active = 1 ORDER BY code');
+  res.json({ success: true, projects: rows });
+});
+
+app.post(['/backend/api/time/session/project', '/backend/api/time/session/project.php'], requireAuth, (req, res) => {
+  const projectId = req.body?.project_id;
+  const open = get('SELECT id FROM time_logs WHERE user_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1', [req.session.userId]);
+  if (!open) return res.status(400).json({ success: false, message: 'Clock in first to pick a project' });
+  if (projectId) {
+    const project = get('SELECT id FROM projects WHERE id = ? AND is_active = 1', [projectId]);
+    if (!project) return res.status(400).json({ success: false, message: 'Project not found' });
+  }
+  run('UPDATE time_logs SET project_id = ?, updated_at = ? WHERE id = ?', [projectId || null, new Date().toISOString(), open.id]);
+  res.json({ success: true, message: 'Project updated' });
+});
+
 
 app.post(['/backend/api/time/clock_in', '/backend/api/time/clock_in.php'], requireAuth, (req, res) => {
   const open = get('SELECT id FROM time_logs WHERE user_id = ? AND clock_out IS NULL', [req.session.userId]);
   if (open) return res.status(409).json({ success: false, message: 'You are already clocked in' });
 
+  let projectId = null;
+  if (req.body?.project_id) {
+    const project = get('SELECT id FROM projects WHERE id = ? AND is_active = 1', [req.body.project_id]);
+    if (!project) return res.status(400).json({ success: false, message: 'Project not found' });
+    projectId = project.id;
+  }
+
   const now = new Date();
   const result = run(`
-    INSERT INTO time_logs (user_id, date, clock_in, status, ip_address, created_at, updated_at)
-    VALUES (?, ?, ?, 'running', ?, ?, ?)
+    INSERT INTO time_logs (user_id, date, clock_in, status, project_id, break_minutes, ip_address, created_at, updated_at)
+    VALUES (?, ?, ?, 'running', ?, 0, ?, ?, ?)
   `, [
     req.session.userId,
     localDateString(now),
     now.toISOString(),
+    projectId,
     req.ip || '',
     now.toISOString(),
     now.toISOString(),
@@ -2333,6 +2446,7 @@ app.post(['/backend/api/time/clock_in', '/backend/api/time/clock_in.php'], requi
       id: result.lastInsertRowid,
       date: localDateString(now),
       clock_in: now.toISOString(),
+      project_id: projectId,
     },
   });
 });
@@ -2342,9 +2456,15 @@ app.post(['/backend/api/time/clock_out', '/backend/api/time/clock_out.php'], req
   if (!open) return res.status(400).json({ success: false, message: 'You are not clocked in' });
 
   const now = new Date();
-  const durationMinutes = Math.max(1, Math.round((now.getTime() - new Date(open.clock_in).getTime()) / 60000));
-  run('UPDATE time_logs SET clock_out = ?, duration_minutes = ?, status = ?, updated_at = ? WHERE id = ?', [
-    now.toISOString(), durationMinutes, 'completed', now.toISOString(), open.id,
+  const elapsedMinutes = Math.floor((now.getTime() - new Date(open.clock_in).getTime()) / 60000);
+  const activeBreak = open.break_started_at
+    ? Math.floor((now.getTime() - new Date(open.break_started_at).getTime()) / 60000)
+    : 0;
+  const breakMinutes = Number(open.break_minutes || 0) + Math.max(0, activeBreak);
+  const durationMinutes = Math.max(0, elapsedMinutes - breakMinutes);
+
+  run('UPDATE time_logs SET clock_out = ?, duration_minutes = ?, break_minutes = ?, break_started_at = NULL, break_type = NULL, status = ?, updated_at = ? WHERE id = ?', [
+    now.toISOString(), durationMinutes, breakMinutes, 'completed', now.toISOString(), open.id,
   ]);
 
   const summary = recomputeAttendance(req.session.userId, open.date);
@@ -2354,18 +2474,45 @@ app.post(['/backend/api/time/clock_out', '/backend/api/time/clock_out.php'], req
     success: true,
     message: 'Clocked out',
     duration_minutes: durationMinutes,
+    break_minutes: breakMinutes,
     attendance_status: summary.status,
     hours: summary.hours,
   });
+});
+
+app.post(['/backend/api/time/break/start', '/backend/api/time/break/start.php'], requireAuth, (req, res) => {
+  const type = String(req.body?.type || 'break').toLowerCase() === 'lunch' ? 'lunch' : 'break';
+  const open = get('SELECT * FROM time_logs WHERE user_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1', [req.session.userId]);
+  if (!open) return res.status(400).json({ success: false, message: 'Clock in before taking a break' });
+  if (open.break_started_at) return res.status(409).json({ success: false, message: 'You are already on a break' });
+
+  const now = new Date().toISOString();
+  run('UPDATE time_logs SET break_started_at = ?, break_type = ?, updated_at = ? WHERE id = ?', [now, type, now, open.id]);
+  res.json({ success: true, message: type === 'lunch' ? 'Lunch started' : 'Break started', break_type: type, break_started_at: now });
+});
+
+app.post(['/backend/api/time/break/end', '/backend/api/time/break/end.php'], requireAuth, (req, res) => {
+  const open = get('SELECT * FROM time_logs WHERE user_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1', [req.session.userId]);
+  if (!open) return res.status(400).json({ success: false, message: 'You are not clocked in' });
+  if (!open.break_started_at) return res.status(400).json({ success: false, message: 'You are not on a break' });
+
+  const now = new Date();
+  const addedMinutes = Math.max(0, Math.floor((now.getTime() - new Date(open.break_started_at).getTime()) / 60000));
+  const totalBreak = Number(open.break_minutes || 0) + addedMinutes;
+  run('UPDATE time_logs SET break_minutes = ?, break_started_at = NULL, break_type = NULL, updated_at = ? WHERE id = ?', [totalBreak, now.toISOString(), open.id]);
+
+  res.json({ success: true, message: 'Back to work', break_minutes: totalBreak });
 });
 
 app.get(['/backend/api/time/logs', '/backend/api/time/logs.php'], requireAuth, (req, res) => {
   const scope = scopeClause(req.session, 'u');
   const { date, month, employee_id } = req.query;
   let sql = `
-    SELECT l.*, u.name AS employee_name, u.employee_id, u.role, d.name AS department, b.name AS branch
+    SELECT l.*, p.name AS project_name, p.code AS project_code,
+           u.name AS employee_name, u.employee_id, u.role, d.name AS department, b.name AS branch
     FROM time_logs l
     JOIN users u ON l.user_id = u.id
+    LEFT JOIN projects p ON l.project_id = p.id
     LEFT JOIN departments d ON u.department_id = d.id
     LEFT JOIN branches b ON u.branch_id = b.id
     WHERE ${scope.sql}
