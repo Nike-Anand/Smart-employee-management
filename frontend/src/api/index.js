@@ -783,6 +783,12 @@ export const api = {
     return { data, error: null };
   },
 
+  getProjectReport: async ({ from, to }) => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/reports/projects?from=${from}&to=${to}`);
+    if (error || !data) return { data: null, error };
+    return { data, error: null };
+  },
+
   getAuditLog: async ({ limit = 50, offset = 0 } = {}) => {
     const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/audit?limit=${limit}&offset=${offset}`);
     if (error || !data) return { data: { total: 0, entries: [] }, error };

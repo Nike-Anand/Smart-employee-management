@@ -229,6 +229,72 @@ function register(app, ctx) {
     res.json({ success: true, range: { from, to }, headcount, attendance, leave, payroll });
   });
 
+  // ---------------- project-wise time report (admin/hr, scoped)
+  app.get('/backend/api/reports/projects', requireRole('admin', 'hr'), (req, res) => {
+    const today = localDateString();
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '') ? req.query.from : `${today.slice(0, 8)}01`;
+    const to = /^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '') ? req.query.to : today;
+    if (from > to) return res.status(400).json({ success: false, message: 'from must be on or before to' });
+    const scope = scopeClause(req.session, 'u');
+
+    const projects = all('SELECT id, code, name FROM projects WHERE is_active = 1 ORDER BY code');
+
+    const raw = all(`
+      SELECT u.id AS user_id, u.employee_id AS employee_code, u.name AS employee_name,
+             l.date AS work_date, l.project_id,
+             SUM(COALESCE(l.duration_minutes, 0)) AS minutes,
+             SUM(COALESCE(l.break_minutes, 0)) AS break_minutes
+      FROM time_logs l JOIN users u ON l.user_id = u.id
+      WHERE l.date BETWEEN ? AND ? AND l.clock_out IS NOT NULL AND ${scope.sql}
+      GROUP BY u.id, l.date, l.project_id
+      ORDER BY l.date DESC, u.name`, [from, to, ...scope.params]);
+
+    const byKey = new Map();
+    raw.forEach((row) => {
+      const key = `${row.user_id}|${row.work_date}`;
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          user_id: row.user_id,
+          employee_id: row.employee_code,
+          employee_name: row.employee_name,
+          date: row.work_date,
+          projects: {},
+          other: 0,
+          total: 0,
+          break: 0,
+        });
+      }
+      const entry = byKey.get(key);
+      const minutes = Number(row.minutes) || 0;
+      if (row.project_id) {
+        entry.projects[row.project_id] = (entry.projects[row.project_id] || 0) + minutes;
+      } else {
+        entry.other += minutes;
+      }
+      entry.total += minutes;
+      entry.break += Number(row.break_minutes) || 0;
+    });
+
+    const rows = [...byKey.values()];
+    const employees = new Set(raw.map((row) => row.user_id));
+    const activeProjects = new Set(raw.filter((row) => row.project_id).map((row) => row.project_id));
+    const totalMinutes = rows.reduce((sum, row) => sum + row.total, 0);
+
+    res.json({
+      success: true,
+      range: { from, to },
+      projects,
+      rows,
+      totals: {
+        employees: employees.size,
+        minutes: totalMinutes,
+        hours: Math.round((totalMinutes / 60) * 10) / 10,
+        activeProjects: activeProjects.size,
+        avgHours: employees.size ? Math.round((totalMinutes / 60 / employees.size) * 10) / 10 : 0,
+      },
+    });
+  });
+
   // ---------------- payslip PDF (same access rules as the JSON payslip)
   app.get('/backend/api/payroll/payslip.pdf', requireRole('admin', 'hr', 'manager', 'employee'), (req, res) => {
     const actor = me(req);
