@@ -272,8 +272,8 @@ Source: 15-page functional spec dated Nov 27 2026 (@nethra). Text extracted with
 - [x] **SPEC-14 Departments under-modelled** — resolved 2026-11-28: `head_id`, `description`, live counts and a delete guard while members exist.
   Needs `head_id`, `description`, employee count, and delete blocked while members exist (`§3.7`).
   *Done when:* schema and delete guard exist.
-- [ ] **SPEC-15 Employee portal information architecture mismatch**
-  Spec §5 lists Leave, Payslips, Holidays, Announcements, Team Chat; `frontend/src/layouts/EmployeeLayout.jsx:7-13` exposes none of them.
+- [x] **SPEC-15 Employee portal information architecture mismatch**
+  The employee sidebar now exposes Dashboard, My Profile, Time & Attendance, Leave, Payslips, My Tasks, Holidays, Announcements and Team Chat, each with a working route (`/employee/*`).
   *Done when:* each spec module has a route and a nav entry for the employee role.
 - [ ] **SPEC-16 Settings are cosmetic**
   Company profile, working hours, grace period, weekly offs, role/permission management, password policy, backup (`§2.2`).

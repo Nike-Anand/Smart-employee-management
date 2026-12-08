@@ -76,6 +76,8 @@ const SalarySlip = lazy(() => import("./pages/Payroll/SalarySlip"));
 const EmployeeTasks = lazy(() => import("./pages/Tasks/Employee/EmployeeTasks"));
 const MyLeave = lazy(() => import("./pages/Employee/MyLeave"));
 const MyAttendance = lazy(() => import("./pages/Employee/MyAttendance"));
+const MyHolidays = lazy(() => import("./pages/Employee/MyHolidays"));
+const MyAnnouncements = lazy(() => import("./pages/Employee/MyAnnouncements"));
 
 // ── Guards ────────────────────────────────────────────────────────────────────
 /**
@@ -234,6 +236,8 @@ const AnimatedRoutes = () => {
             <Route path="/employee/salary-slip" element={<ProtectedRoute><EmployeeLayout><SalarySlip /></EmployeeLayout></ProtectedRoute>} />
             <Route path="/employee/tasks"       element={<ProtectedRoute><EmployeeLayout><EmployeeTasks /></EmployeeLayout></ProtectedRoute>} />
             <Route path="/employee/attendance"  element={<ProtectedRoute><EmployeeLayout><MyAttendance /></EmployeeLayout></ProtectedRoute>} />
+            <Route path="/employee/holidays"      element={<ProtectedRoute><EmployeeLayout><MyHolidays /></EmployeeLayout></ProtectedRoute>} />
+            <Route path="/employee/announcements" element={<ProtectedRoute><EmployeeLayout><MyAnnouncements /></EmployeeLayout></ProtectedRoute>} />
             {/* ── 404 fallback ── */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
