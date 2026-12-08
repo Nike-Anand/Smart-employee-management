@@ -42,6 +42,7 @@ const AdminPayrollPage = lazy(() => import("./pages/Admin/AdminPayrollPage"));
 const AdminTasksPage = lazy(() => import("./pages/Admin/AdminTasksPage"));
 const AdminHolidaysPage = lazy(() => import("./pages/Admin/AdminHolidaysPage"));
 const AdminSettingsPage = lazy(() => import("./pages/Admin/AdminSettingsPage"));
+const ProjectsContent = lazy(() => import("./components/Admin/ProjectsContent"));
 const AdminProfile = lazy(() => import("./components/Admin/AdminProfile"));
 
 // ── HR pages ─────────────────────────────────────────────────────────────────
@@ -211,6 +212,7 @@ const AnimatedRoutes = () => {
             <Route path="/hr/recruitment"    element={<ProtectedRoute><HrLayout><RecruitmentPage /></HrLayout></ProtectedRoute>} />
             <Route path="/hr/chat"           element={<ProtectedRoute><HrLayout><ChatPage /></HrLayout></ProtectedRoute>} />
             <Route path="/hr/reports"        element={<ProtectedRoute><HrLayout><ReportsPage /></HrLayout></ProtectedRoute>} />
+            <Route path="/hr/projects"       element={<ProtectedRoute><HrLayout><ProjectsContent /></HrLayout></ProtectedRoute>} />
             <Route path="/hr/tasks"          element={<ProtectedRoute><HrLayout><HrTasks /></HrLayout></ProtectedRoute>} />
             <Route path="/hr/time-tracking"  element={<ProtectedRoute><HrLayout><HrTimeTracking /></HrLayout></ProtectedRoute>} />
             <Route path="/hr/settings"       element={<ProtectedRoute><HrLayout><HrSettings /></HrLayout></ProtectedRoute>} />
@@ -227,6 +229,7 @@ const AnimatedRoutes = () => {
             <Route path="/admin/chat"          element={<ProtectedRoute><AdminLayout><ChatPage /></AdminLayout></ProtectedRoute>} />
             <Route path="/admin/recruitment"   element={<ProtectedRoute><AdminLayout><RecruitmentPage /></AdminLayout></ProtectedRoute>} />
             <Route path="/admin/reports"       element={<ProtectedRoute><AdminLayout><ReportsPage /></AdminLayout></ProtectedRoute>} />
+            <Route path="/admin/projects"      element={<ProtectedRoute><AdminLayout><ProjectsContent /></AdminLayout></ProtectedRoute>} />
             <Route path="/admin/audit"         element={<ProtectedRoute><AdminLayout><AuditLogPage /></AdminLayout></ProtectedRoute>} />
             <Route path="/manager/profile"    element={<ProtectedRoute><ManagerLayout><ManagerProfile /></ManagerLayout></ProtectedRoute>} />
             {/* ── Employee (/employee/*) ── */}

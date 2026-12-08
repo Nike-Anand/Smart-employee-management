@@ -592,6 +592,48 @@ export const api = {
     return { data: data.projects || [], error: null };
   },
 
+  getProjectsAdmin: async () => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/projects`);
+    if (error || !data) return { data: [], error };
+    return { data: data.projects || [], error: null };
+  },
+
+  createProject: async ({ code, name }) => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/projects`, {
+      method: 'POST',
+      body: JSON.stringify({ code, name }),
+    });
+    if (error) return { success: false, error };
+    if (!data || !data.success) return { success: false, error: data?.message || 'Could not create project' };
+    return { success: true, project: data.project, error: null };
+  },
+
+  updateProject: async (id, patch) => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/projects/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(patch),
+    });
+    if (error) return { success: false, error };
+    if (!data || !data.success) return { success: false, error: data?.message || 'Could not update project' };
+    return { success: true, error: null };
+  },
+
+  getProjectMembers: async (id) => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/projects/${id}/members`);
+    if (error || !data) return { data: [], error };
+    return { data: data.members || [], error: null };
+  },
+
+  setProjectMembers: async (id, userIds) => {
+    const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/projects/${id}/members`, {
+      method: 'PUT',
+      body: JSON.stringify({ user_ids: userIds }),
+    });
+    if (error) return { success: false, error };
+    if (!data || !data.success) return { success: false, error: data?.message || 'Could not save assignments' };
+    return { success: true, error: null };
+  },
+
   setSessionProject: async (projectId) => {
     const { data, error } = await safeFetch(`${API_BASE_URL}/backend/api/time/session/project`, {
       method: 'POST',

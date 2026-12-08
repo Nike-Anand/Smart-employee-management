@@ -2397,8 +2397,15 @@ app.get(['/backend/api/time/status', '/backend/api/time/status.php'], requireAut
 });
 
 app.get(['/backend/api/time/projects', '/backend/api/time/projects.php'], requireAuth, (req, res) => {
+  const assigned = all(`
+    SELECT p.id, p.code, p.name
+    FROM projects p JOIN project_members m ON m.project_id = p.id
+    WHERE m.user_id = ? AND p.is_active = 1 ORDER BY p.code`, [req.session.userId]);
+  if (assigned.length > 0) {
+    return res.json({ success: true, projects: assigned, scoped: true });
+  }
   const rows = all('SELECT id, code, name FROM projects WHERE is_active = 1 ORDER BY code');
-  res.json({ success: true, projects: rows });
+  res.json({ success: true, projects: rows, scoped: false });
 });
 
 app.post(['/backend/api/time/session/project', '/backend/api/time/session/project.php'], requireAuth, (req, res) => {

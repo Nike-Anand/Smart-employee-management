@@ -69,6 +69,13 @@ function createSchema(db) {
     created_at TEXT NOT NULL
   )`);
   db.run('CREATE INDEX IF NOT EXISTS idx_task_comments_task ON task_comments (task_id, id)');
+  db.run(`CREATE TABLE IF NOT EXISTS project_members (
+    project_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, user_id)
+  )`);
+  db.run('CREATE INDEX IF NOT EXISTS idx_project_members_user ON project_members (user_id)');
   db.run(`CREATE TABLE IF NOT EXISTS chat_channels (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kind TEXT NOT NULL CHECK (kind IN ('org', 'department', 'group', 'direct')),
@@ -293,6 +300,65 @@ function register(app, ctx) {
         avgHours: employees.size ? Math.round((totalMinutes / 60 / employees.size) * 10) / 10 : 0,
       },
     });
+  });
+
+  // ---------------- project management (admin/hr)
+  app.get('/backend/api/projects', requireRole('admin', 'hr'), (req, res) => {
+    const projects = all(`
+      SELECT p.id, p.code, p.name, p.is_active, p.created_at,
+             (SELECT COUNT(*) FROM project_members m WHERE m.project_id = p.id) AS members
+      FROM projects p ORDER BY p.code`);
+    res.json({ success: true, projects });
+  });
+
+  app.post('/backend/api/projects', requireRole('admin', 'hr'), (req, res) => {
+    const code = String(req.body?.code || '').trim();
+    const name = String(req.body?.name || '').trim();
+    if (!code || !name) return res.status(400).json({ success: false, message: 'Code and name are required' });
+    if (code.length > 20 || name.length > 100) return res.status(400).json({ success: false, message: 'Code or name too long' });
+    if (get('SELECT id FROM projects WHERE code = ?', [code])) return res.status(409).json({ success: false, message: 'A project with this code already exists' });
+    const result = run('INSERT INTO projects (code, name, is_active, created_at) VALUES (?, ?, 1, ?)', [code, name, new Date().toISOString()]);
+    audit(req.session.userId, 'project.created', 'project', result.lastInsertRowid, { code, name });
+    res.json({ success: true, message: 'Project created', project: { id: result.lastInsertRowid, code, name, is_active: 1, members: 0 } });
+  });
+
+  app.put('/backend/api/projects/:id', requireRole('admin', 'hr'), (req, res) => {
+    const project = get('SELECT * FROM projects WHERE id = ?', [req.params.id]);
+    if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : project.name;
+    const isActive = req.body?.is_active !== undefined ? (req.body.is_active ? 1 : 0) : project.is_active;
+    if (!name) return res.status(400).json({ success: false, message: 'Name is required' });
+    run('UPDATE projects SET name = ?, is_active = ? WHERE id = ?', [name, isActive, project.id]);
+    audit(req.session.userId, 'project.updated', 'project', project.id, { before: project, after: { name, is_active: isActive } });
+    res.json({ success: true, message: 'Project updated' });
+  });
+
+  app.get('/backend/api/projects/:id/members', requireRole('admin', 'hr'), (req, res) => {
+    const project = get('SELECT id FROM projects WHERE id = ?', [req.params.id]);
+    if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
+    const members = all(`
+      SELECT u.id, u.employee_id, u.name
+      FROM project_members m JOIN users u ON m.user_id = u.id
+      WHERE m.project_id = ? ORDER BY u.name`, [project.id]);
+    res.json({ success: true, members });
+  });
+
+  app.put('/backend/api/projects/:id/members', requireRole('admin', 'hr'), (req, res) => {
+    const project = get('SELECT id FROM projects WHERE id = ?', [req.params.id]);
+    if (!project) return res.status(404).json({ success: false, message: 'Project not found' });
+    const ids = Array.isArray(req.body?.user_ids) ? req.body.user_ids.map(Number).filter((n) => Number.isFinite(n)) : null;
+    if (!ids) return res.status(400).json({ success: false, message: 'user_ids must be an array' });
+    const now = new Date().toISOString();
+    transaction(() => {
+      run('DELETE FROM project_members WHERE project_id = ?', [project.id]);
+      ids.forEach((userId) => {
+        if (get('SELECT id FROM users WHERE id = ?', [userId])) {
+          run('INSERT OR IGNORE INTO project_members (project_id, user_id, created_at) VALUES (?, ?, ?)', [project.id, userId, now]);
+        }
+      });
+    });
+    audit(req.session.userId, 'project.members_updated', 'project', project.id, { user_ids: ids });
+    res.json({ success: true, message: 'Assignments saved', count: ids.length });
   });
 
   // ---------------- payslip PDF (same access rules as the JSON payslip)

@@ -1,6 +1,6 @@
 import React from 'react';
 import VoltLayout from './VoltLayout';
-import { FiHome, FiUsers, FiFolder, FiLayers, FiCalendar, FiBook, FiDollarSign, FiCheckSquare, FiSun, FiSettings, FiUser, FiMessageCircle, FiUserPlus, FiBarChart2, FiFileText } from 'react-icons/fi';
+import { FiHome, FiUsers, FiFolder, FiLayers, FiCalendar, FiBook, FiDollarSign, FiCheckSquare, FiSun, FiSettings, FiUser, FiMessageCircle, FiUserPlus, FiBarChart2, FiFileText, FiBriefcase } from 'react-icons/fi';
 
 const adminNav = [
   { path: '/admin/dashboard', label: 'Dashboard',   icon: FiHome,        end: true, module: 'dashboard' },
@@ -11,6 +11,7 @@ const adminNav = [
   { path: '/admin/leave',     label: 'Leave',       icon: FiBook, module: 'leave' },
   { path: '/admin/payroll',   label: 'Payroll',     icon: FiDollarSign, module: 'payroll' },
   { path: '/admin/tasks',     label: 'Tasks',       icon: FiCheckSquare, module: 'tasks' },
+  { path: '/admin/projects',  label: 'Projects',    icon: FiBriefcase, module: 'reports' },
   { path: '/admin/holidays',  label: 'Holidays',    icon: FiSun, module: 'holidays' },
   { path: '/admin/leave-admin', label: 'Leave setup', icon: FiSettings, module: 'settings' },
   { path: '/admin/chat',      label: 'Chat',        icon: FiMessageCircle, module: 'chat' },

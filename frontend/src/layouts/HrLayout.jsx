@@ -1,6 +1,6 @@
 import React from 'react';
 import VoltLayout from './VoltLayout';
-import { FiHome, FiUsers, FiCalendar, FiFileText, FiDollarSign, FiLayers, FiSun, FiBell, FiUserPlus, FiBarChart2, FiCheckSquare, FiClock, FiSettings, FiUser, FiMessageCircle } from 'react-icons/fi';
+import { FiHome, FiUsers, FiCalendar, FiFileText, FiDollarSign, FiLayers, FiSun, FiBell, FiUserPlus, FiBarChart2, FiCheckSquare, FiClock, FiSettings, FiUser, FiMessageCircle, FiBriefcase } from 'react-icons/fi';
 
 const hrNav = [
   { path: '/hr/dashboard',     label: 'Dashboard',      icon: FiHome,         end: true, module: 'dashboard' },
@@ -15,6 +15,7 @@ const hrNav = [
   { path: '/hr/chat',          label: 'Team Chat',      icon: FiMessageCircle, module: 'chat' },
   { path: '/hr/reports',       label: 'Reports',        icon: FiBarChart2, module: 'reports' },
   { path: '/hr/tasks',         label: 'Tasks',          icon: FiCheckSquare, module: 'tasks' },
+  { path: '/hr/projects',      label: 'Projects',       icon: FiBriefcase, module: 'reports' },
   { path: '/hr/time-tracking', label: 'Time Tracking',  icon: FiClock, module: 'attendance' },
   { path: '/hr/settings',      label: 'Settings',       icon: FiSettings, module: 'settings' },
   { path: '/hr/profile',       label: 'HR Profile',     icon: FiUser, module: 'profile' },
